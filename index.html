@@ -260,7 +260,7 @@ html.standalone .hero { top: 44px; }
 <main>
   <header>
     <h1>Tagesplanung</h1>
-    <span class="head-right"><button type="button" class="ver" id="sync-toggle" aria-label="Sync Status und Zugang" aria-expanded="false">v1.13.2<i class="dot s-off" id="sync-dot"></i></button><a class="navlink" href="bilanz.html">Bilanz</a><span class="pill" id="slot-pill">Slot 1</span></span>
+    <span class="head-right"><button type="button" class="ver" id="sync-toggle" aria-label="Sync Status und Zugang" aria-expanded="false">v1.14.0<i class="dot s-off" id="sync-dot"></i></button><a class="navlink" href="bilanz.html">Bilanz</a><span class="pill" id="slot-pill">Slot 1</span></span>
   </header>
 
   <section class="sheet sync" id="sync-panel" aria-label="Sync zwischen den Geräten" hidden>
@@ -342,7 +342,7 @@ html.standalone .hero { top: 44px; }
     </label>
     <div class="chips" role="group" aria-label="Surplus Schnellwahl">
       <button type="button" data-surplus="0">0</button>
-      <button type="button" data-surplus="150">+150</button>
+      <button type="button" data-surplus="250">+250</button>
       <button type="button" data-step="-50">−50</button>
       <button type="button" data-step="50">+50</button>
     </div>
@@ -381,7 +381,7 @@ html.standalone .hero { top: 44px; }
   /* Standard (auch nach Reset): Ruhe 2050. Training 1 und Alltag je Wochentag: Werte, die seit 29.06.2026 an etwa 95 % der Tage
      nicht unterschritten wurden (Apple Watch, Auswertung 10.11.2026). Alltag = aktive Kalorien minus Workouts inkl. Spaziergang,
      Training 1 = Kraft Workout. Spaziergänge sind nicht eingerechnet und bleiben optional. Mo, Mi, Fr Studio; Di, Do Heimgym; Sa, So frei. */
-  var DEFAULTS = { ruhe: 2050, t1: 0, t2: 0, t3: 0, alltag: 280, surplus: 150, essen: 0, ist: 0 };   /* ist = Aktivität gesamt, gemessen (Yazio Verbrannt); 0 = leer, es gilt der Plan */
+  var DEFAULTS = { ruhe: 2050, t1: 0, t2: 0, t3: 0, alltag: 280, surplus: 250, essen: 0, ist: 0 };   /* ist = Aktivität gesamt, gemessen (Yazio Verbrannt); 0 = leer, es gilt der Plan */
   var DAY_T1 = [230, 160, 230, 160, 230, 0, 0];
   /* Trainingstypen und ihr Standardwert in kcal: Wert, der seit 29.06.2026 bei 95 % der Einheiten nicht unterschritten wurde (Apple Watch, Auswertung 11.11.2026):
      Gym (Studio) 232, Homegym 164; Spaziergänge in zwei Gruppen (Grenze 240 kcal, dazwischen gibt es kaum Werte): klein 90 (n 113, Median 184), groß 261 (n 43, Median 294).
@@ -418,7 +418,7 @@ html.standalone .hero { top: 44px; }
   var inputs = {};
   var noteEl = document.getElementById("reset-note");
 
-  /* Stufe Standard: Mo bis Fr +150, Sa und So 0 (Lean Gain Phase 3); ändert sich die Stufe, hier und in den Stufen Buttons anpassen */
+  /* Stufe Standard: Mo bis Fr +250, Sa und So 0 (Lean Gain Phase 3, Wellenschema v2 ab 30.11.2026; vorher +150); ändert sich die Stufe, hier und in den Stufen Buttons anpassen */
   function sanitize(obj, slot) {
     var out = {};
     KEYS.forEach(function (k) {
