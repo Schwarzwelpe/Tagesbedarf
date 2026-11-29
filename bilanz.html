@@ -295,7 +295,7 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
   <section id="v-phase" aria-label="Phase" hidden></section>
   <section id="v-gew" aria-label="Gewicht" hidden></section>
 
-  <p class="foot"><button type="button" id="logout">Zugang zurücksetzen</button><br>v1.14.0</p>
+  <p class="foot"><button type="button" id="logout">Zugang zurücksetzen</button><br>v1.15.0</p>
 </main>
 
 <nav class="tabs" aria-label="Ansicht wählen">
@@ -326,7 +326,7 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
   var Q_EREIGNIS = "select datum::text as d, titel from v_ereignis order by datum";
   var CHK = [];                            /* feste Check Termine (v_check) */
   var Q_CHECK = "select datum::text as d, gruppe from v_check order by datum";
-  var T = { fenster: 28, anlauf: 14, luecke: 25, mkg: 0.08, mkcal: 30, kcalkg: 7000, sd: 0.14, senken: 0.30, erhoehen: 0.10, schritt: 50, ampelMin: 21, zwSenken: 0.50, zwErhoehen: -0.10, driftKcal: 100, driftTage: 14, ankerKg: null, ankerDat: null, wasserKg: 2, wasserTage: 5, bandKg: 0.5 };
+  var T = { fenster: 28, anlauf: 14, luecke: 25, mkg: 0.08, mkcal: 30, kcalkg: 7000, sd: 0.14, senken: 0.20, erhoehen: -99, schritt: 50, ampelMin: 21, zwSenken: 0.50, zwErhoehen: -99, driftKcal: 100, driftTage: 14, ankerKg: null, ankerDat: null, wasserKg: 2, wasserTage: 5, bandKg: 0.5 };
   var TKEY = { trend_fenster_tage: "fenster", anlauf_tage: "anlauf", watch_luecke_kcal: "luecke", muskel_kg_woche: "mkg", muskel_kcal_tag: "mkcal", kcal_pro_kg: "kcalkg", trend_streuung_kg_woche: "sd", trend_senken_ab: "senken", trend_erhoehen_bis: "erhoehen", stufe_schritt_kcal: "schritt", ampel_min_tage: "ampelMin", zw_senken_ab: "zwSenken", zw_erhoehen_bis: "zwErhoehen", drift_warn_kcal: "driftKcal", drift_warn_tage: "driftTage", erw_anker_kg: "ankerKg", erw_anker_datum: "ankerDat", erw_wasser_kg: "wasserKg", erw_wasser_tage: "wasserTage", erw_band_kg: "bandKg" };
   /* Alle Beiwerke in EINER Abfrage: die Lese Rolle hat nur wenige Verbindungen, viele parallele Abfragen scheitern sonst ("too many connections") */
   var Q_META = "select (select coalesce(json_agg(t), '[]'::json) from (select key, value from v_parameter) t) as par, (select coalesce(json_agg(t), '[]'::json) from (select gruppe, soll_fett_kg, altlast_kg, cut_tage, fuer_cut from v_gruppe_soll) t) as soll, (select coalesce(json_agg(t), '[]'::json) from (select datum::text as d, titel from v_ereignis order by datum) t) as ev, (select coalesce(json_agg(t), '[]'::json) from (select datum::text as d, gruppe, art from v_check order by datum) t) as chk, (select coalesce(json_agg(t), '[]'::json) from (select log_date::text as d, typ, n::int as n, minuten::float8 as minuten, kcal::float8 as kcal from v_tag_workouts order by log_date, kcal desc) t) as wk";
@@ -585,8 +585,9 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
   }
   function f2(v) { return (Math.round(v * 100) / 100).toFixed(2).replace(".", ","); }
   function wk5(d) { var w = pd(d).getDay(); return w >= 1 && w <= 5; }
-  /* Regel der Checks, eine einzige Entscheidung: ab senken Stufe runter, bis erhoehen Stufe rauf, dazwischen nichts */
-  function regel(slope, art) { var v = Math.round(slope * 100) / 100, zw = art === "zwischen"; return v >= (zw ? T.zwSenken : T.senken) ? "senken" : v <= (zw ? T.zwErhoehen : T.erhoehen) ? "erhoehen" : "halten"; }
+  /* Regel der Checks: ab senken Stufe runter. Erhoehen nur, wenn die Schwelle aktiv ist (Wert -99 = aus, seit 29.11.2026 einseitig) */
+  function aktiv(x) { return x != null && x > -9; }
+  function regel(slope, art) { var v = Math.round(slope * 100) / 100, zw = art === "zwischen", e = zw ? T.zwErhoehen : T.erhoehen; return v >= (zw ? T.zwSenken : T.senken) ? "senken" : aktiv(e) && v <= e ? "erhoehen" : "halten"; }
   function werktagStufe(from, to) {
     for (var i = days.length - 1; i >= 0; i--) { var x = days[i]; if (x.d >= from && x.d <= to && wk5(x.d) && x.stufe != null) return x.stufe; }
     return null;
@@ -633,7 +634,7 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
       h += row((zw ? "Zwischencheck " : "Check ") + dm(ps.d), '<span class="' + cls + '">' + txt + "</span>", "", "", "Trend " + kgs(ps.tr.slope) + " kg/Woche (" + dm(ps.from) + " bis " + dm(ps.to) + "): " + gr);
       if (ps.state !== "erledigt" && ps.s1 !== ps.s0) h += row("Aktion", "Mo bis Fr " + (ps.s0 >= 0 ? "+" : "") + ps.s0 + " → +" + ps.s1, "kcal", "calc", ps.state === "offen" ? "Regel verlangt +" + ps.s1 + ", in Neon steht +" + ps.ist : "ab Mo " + dm(ps.d) + " in Neon eintragen");
     });
-    if (next) h += row(next.art === "zwischen" ? "Nächster Zwischencheck" : "Nächster Check", dm(next.d), "", "", wd(next.d) + ", in " + diffDays(t0, next.d) + (diffDays(t0, next.d) === 1 ? " Tag" : " Tagen") + (next.art === "zwischen" ? ", Zwischencheck, nur bei klarem Signal (ab +" + f2(T.zwSenken) + " oder " + MINUS + f2(Math.abs(T.zwErhoehen)) + " und weniger)" : ", Trend der 28 Tage davor"));
+    if (next) h += row(next.art === "zwischen" ? "Nächster Zwischencheck" : "Nächster Check", dm(next.d), "", "", wd(next.d) + ", in " + diffDays(t0, next.d) + (diffDays(t0, next.d) === 1 ? " Tag" : " Tagen") + (next.art === "zwischen" ? ", Zwischencheck, nur hinschauen, Stufe nur bei klarem Signal (ab +" + f2(T.zwSenken) + (aktiv(T.zwErhoehen) ? " oder " + MINUS + f2(Math.abs(T.zwErhoehen)) + " und weniger" : "") + ")" : ", Trend der 28 Tage davor"));
     /* Kurs: Waage gegen Kalorien, nur im Aufbau */
     if (aufbau) {
       var dn = 0, dsum = 0, en = 0, esum = 0, dcut = addDays(x.d, -(T.driftTage - 1));
@@ -664,8 +665,8 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
           var label = amp === "gruen" ? "● passt" : amp === "warn" ? "● weicht etwas ab" : "● weicht stark ab";
           function kgw(v) { return (v < 0 ? MINUS : "+") + f2(Math.abs(v)); }
           {
-            var rt = regel(tr.slope, "regulaer"), tl = rt === "senken" ? ["s-rot", "● über Zielbereich"] : rt === "erhoehen" ? ["s-warn", "● unter Zielbereich"] : ["s-gruen", "● im Zielbereich"];
-            h += row("Tempo", '<span class="' + tl[0] + '">' + tl[1] + "</span>", "", "", "Waage " + kgw(tr.slope) + " kg/Woche. Zielbereich +" + f2(T.erhoehen) + " bis +" + f2(T.senken) + ": darüber senkt der Check die Stufe, darunter erhöht er" +
+            var rt = regel(tr.slope, "regulaer"), tl = rt === "senken" ? ["s-rot", "● über der Grenze"] : rt === "erhoehen" ? ["s-warn", "● unter Zielbereich"] : tr.slope < 0 ? ["s-warn", "● fällt"] : ["s-gruen", "● unter der Grenze"];
+            h += row("Tempo", '<span class="' + tl[0] + '">' + tl[1] + "</span>", "", "", "Waage " + kgw(tr.slope) + " kg/Woche. " + (aktiv(T.erhoehen) ? "Zielbereich +" + f2(T.erhoehen) + " bis +" + f2(T.senken) + ": darüber senkt der Check die Stufe, darunter erhöht er" : "Grenze +" + f2(T.senken) + ": darüber senkt der Check die Stufe, darunter bleibt sie") +
               (len < T.fenster ? " (vorläufig nach " + len + " Tagen)" : "") + (next && next.art === "zwischen" ? ". Der Zwischencheck " + dm(next.d) + " reagiert erst ab +" + f2(T.zwSenken) : ""));
           }
           h += row("Waage gegen Rechnung", prelim ? '<span class="s-warn">vorläufig</span>' : '<span class="s-' + amp + '">' + label + "</span>", "", "", prelim ? "Ampel ab " + dm(addDays(start, T.ampelMin - 1)) + " (" + T.ampelMin + " Tage), bisher " + len + " Tage" : len + " Tage (" + dm(start) + " bis " + dm(end) + "), prüft die Kalorienrechnung, nicht das Tempo");
