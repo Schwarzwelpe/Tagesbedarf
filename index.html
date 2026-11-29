@@ -260,7 +260,7 @@ html.standalone .hero { top: 44px; }
 <main>
   <header>
     <h1>Tagesplanung</h1>
-    <span class="head-right"><button type="button" class="ver" id="sync-toggle" aria-label="Sync Status und Zugang" aria-expanded="false">v1.15.1<i class="dot s-off" id="sync-dot"></i></button><a class="navlink" href="bilanz.html">Bilanz</a><span class="pill" id="slot-pill">Slot 1</span></span>
+    <span class="head-right"><button type="button" class="ver" id="sync-toggle" aria-label="Sync Status und Zugang" aria-expanded="false">v1.15.2<i class="dot s-off" id="sync-dot"></i></button><a class="navlink" href="bilanz.html">Bilanz</a><span class="pill" id="slot-pill">Slot 1</span></span>
   </header>
 
   <section class="sheet sync" id="sync-panel" aria-label="Sync zwischen den Geräten" hidden>
@@ -382,7 +382,7 @@ html.standalone .hero { top: 44px; }
      nicht unterschritten wurden (Apple Watch, Auswertung 10.11.2026). Alltag = aktive Kalorien minus Workouts inkl. Spaziergang,
      Training 1 = Kraft Workout. Spaziergänge sind nicht eingerechnet und bleiben optional. Mo, Mi, Fr Studio; Di, Do Heimgym; Sa, So frei. */
   var DEFAULTS = { ruhe: 2050, t1: 0, t2: 0, t3: 0, alltag: 280, surplus: 180, essen: 0, ist: 0 };   /* ist = Aktivität gesamt, gemessen (Yazio Verbrannt); 0 = leer, es gilt der Plan */
-  var DAY_T1 = [230, 160, 230, 160, 230, 0, 0];
+  var DAY_T1 = [230, 160, 230, 160, 230, 260, 260];   /* ab v1.15.2 Sa und So Großer Spaziergang als Training 1 (Rod 30.11.2026) */
   /* Trainingstypen und ihr Standardwert in kcal: Wert, der seit 29.06.2026 bei 95 % der Einheiten nicht unterschritten wurde (Apple Watch, Auswertung 11.11.2026):
      Gym (Studio) 232, Homegym 164; Spaziergänge in zwei Gruppen (Grenze 240 kcal, dazwischen gibt es kaum Werte): klein 90 (n 113, Median 184), groß 261 (n 43, Median 294).
      Schliersee Runde (Umrundung, ca. 7,5 km, 85 bis 105 min): 400 (bewusst konservativ), Mittel von fünf Runden 426 (Min 392 am 15.11.2026, Max 450; Watch). Bis v1.13.1 stand 430 (Mittel von vier Runden 434).
@@ -390,8 +390,8 @@ html.standalone .hero { top: 44px; }
   var TYPES = [["", "Kein Training", 0], ["gym", "Gym", 230], ["home", "Homegym", 160], ["klein", "Kleiner Spaziergang", 160], ["gross", "Großer Spaziergang", 260], ["schliersee", "Schliersee Runde", 400], ["oez", "OEZ Runde", 65], ["frei", "Anderes", null]];
   var TYPE_MAP = {}; TYPES.forEach(function (t) { TYPE_MAP[t[0]] = t; });
   var TKEYS = ["a1", "a2", "a3"];   /* Typ von Training 1 bis 3 */
-  /* Training 1 vorausgewählt: Mo, Mi, Fr Gym, Di, Do Homegym, Sa und So kein Training. Training 2: ab v1.15.1 jeden Tag Kleiner Spaziergang (Rod 30.11.2026: geht praktisch immer raus; Mo bis Fr ca. 79 Prozent der Tage, an Ausfalltagen per Hand rausnehmen). Training 3 optional */
-  function defType(n, slot) { return n === 1 ? (slot >= 0 && slot <= 4 ? (slot % 2 === 0 ? "gym" : "home") : "") : n === 2 ? "klein" : ""; }
+  /* Training 1 vorausgewählt: Mo, Mi, Fr Gym, Di, Do Homegym, Sa und So Großer Spaziergang (ab v1.15.2). Training 2: ab v1.15.1 jeden Tag Kleiner Spaziergang (Rod 30.11.2026: geht praktisch immer raus; Mo bis Fr ca. 79 Prozent der Tage, an Ausfalltagen per Hand rausnehmen). Training 3 optional */
+  function defType(n, slot) { return n === 1 ? (slot >= 0 && slot <= 4 ? (slot % 2 === 0 ? "gym" : "home") : "gross") : n === 2 ? "klein" : ""; }
   /* Daten aus der Zeit vor den Typen: Typ aus dem Wert ableiten */
   function inferType(n, kcal) {
     if (!kcal) return "";
