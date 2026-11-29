@@ -260,7 +260,7 @@ html.standalone .hero { top: 44px; }
 <main>
   <header>
     <h1>Tagesplanung</h1>
-    <span class="head-right"><button type="button" class="ver" id="sync-toggle" aria-label="Sync Status und Zugang" aria-expanded="false">v1.15.0<i class="dot s-off" id="sync-dot"></i></button><a class="navlink" href="bilanz.html">Bilanz</a><span class="pill" id="slot-pill">Slot 1</span></span>
+    <span class="head-right"><button type="button" class="ver" id="sync-toggle" aria-label="Sync Status und Zugang" aria-expanded="false">v1.15.1<i class="dot s-off" id="sync-dot"></i></button><a class="navlink" href="bilanz.html">Bilanz</a><span class="pill" id="slot-pill">Slot 1</span></span>
   </header>
 
   <section class="sheet sync" id="sync-panel" aria-label="Sync zwischen den Geräten" hidden>
@@ -390,8 +390,8 @@ html.standalone .hero { top: 44px; }
   var TYPES = [["", "Kein Training", 0], ["gym", "Gym", 230], ["home", "Homegym", 160], ["klein", "Kleiner Spaziergang", 160], ["gross", "Großer Spaziergang", 260], ["schliersee", "Schliersee Runde", 400], ["oez", "OEZ Runde", 65], ["frei", "Anderes", null]];
   var TYPE_MAP = {}; TYPES.forEach(function (t) { TYPE_MAP[t[0]] = t; });
   var TKEYS = ["a1", "a2", "a3"];   /* Typ von Training 1 bis 3 */
-  /* Training 1 vorausgewählt: Mo, Mi, Fr Gym, Di, Do Homegym, Sa und So kein Training; Training 2 und 3 sind optional */
-  function defType(n, slot) { return n === 1 && slot >= 0 && slot <= 4 ? (slot % 2 === 0 ? "gym" : "home") : ""; }
+  /* Training 1 vorausgewählt: Mo, Mi, Fr Gym, Di, Do Homegym, Sa und So kein Training. Training 2: ab v1.15.1 jeden Tag Kleiner Spaziergang (Rod 30.11.2026: geht praktisch immer raus; Mo bis Fr ca. 79 Prozent der Tage, an Ausfalltagen per Hand rausnehmen). Training 3 optional */
+  function defType(n, slot) { return n === 1 ? (slot >= 0 && slot <= 4 ? (slot % 2 === 0 ? "gym" : "home") : "") : n === 2 ? "klein" : ""; }
   /* Daten aus der Zeit vor den Typen: Typ aus dem Wert ableiten */
   function inferType(n, kcal) {
     if (!kcal) return "";
@@ -403,6 +403,7 @@ html.standalone .hero { top: 44px; }
     var s = slot >= 0 && slot <= 6 ? slot : 0;
     if (k === "surplus") return DEFAULTS.surplus;   /* ab 30.11.2026 taeglich +180, auch Sa und So (vorher Mo bis Fr +250, Wochenende 0) */
     if (k === "t1") return DAY_T1[s];
+    if (k === "t2") return TYPE_MAP.klein[2];
     if (k === "a1" || k === "a2" || k === "a3") return defType(Number(k.charAt(1)), s);
     if (k === "alltag") return DAY_ALLTAG[s];
     return DEFAULTS[k];
