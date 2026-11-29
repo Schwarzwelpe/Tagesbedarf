@@ -260,7 +260,7 @@ html.standalone .hero { top: 44px; }
 <main>
   <header>
     <h1>Tagesplanung</h1>
-    <span class="head-right"><button type="button" class="ver" id="sync-toggle" aria-label="Sync Status und Zugang" aria-expanded="false">v1.14.1<i class="dot s-off" id="sync-dot"></i></button><a class="navlink" href="bilanz.html">Bilanz</a><span class="pill" id="slot-pill">Slot 1</span></span>
+    <span class="head-right"><button type="button" class="ver" id="sync-toggle" aria-label="Sync Status und Zugang" aria-expanded="false">v1.15.0<i class="dot s-off" id="sync-dot"></i></button><a class="navlink" href="bilanz.html">Bilanz</a><span class="pill" id="slot-pill">Slot 1</span></span>
   </header>
 
   <section class="sheet sync" id="sync-panel" aria-label="Sync zwischen den Geräten" hidden>
@@ -342,7 +342,7 @@ html.standalone .hero { top: 44px; }
     </label>
     <div class="chips" role="group" aria-label="Surplus Schnellwahl">
       <button type="button" data-surplus="0">0</button>
-      <button type="button" data-surplus="250">+250</button>
+      <button type="button" data-surplus="180">+180</button>
       <button type="button" data-step="-50">−50</button>
       <button type="button" data-step="50">+50</button>
     </div>
@@ -381,7 +381,7 @@ html.standalone .hero { top: 44px; }
   /* Standard (auch nach Reset): Ruhe 2050. Training 1 und Alltag je Wochentag: Werte, die seit 29.06.2026 an etwa 95 % der Tage
      nicht unterschritten wurden (Apple Watch, Auswertung 10.11.2026). Alltag = aktive Kalorien minus Workouts inkl. Spaziergang,
      Training 1 = Kraft Workout. Spaziergänge sind nicht eingerechnet und bleiben optional. Mo, Mi, Fr Studio; Di, Do Heimgym; Sa, So frei. */
-  var DEFAULTS = { ruhe: 2050, t1: 0, t2: 0, t3: 0, alltag: 280, surplus: 250, essen: 0, ist: 0 };   /* ist = Aktivität gesamt, gemessen (Yazio Verbrannt); 0 = leer, es gilt der Plan */
+  var DEFAULTS = { ruhe: 2050, t1: 0, t2: 0, t3: 0, alltag: 280, surplus: 180, essen: 0, ist: 0 };   /* ist = Aktivität gesamt, gemessen (Yazio Verbrannt); 0 = leer, es gilt der Plan */
   var DAY_T1 = [230, 160, 230, 160, 230, 0, 0];
   /* Trainingstypen und ihr Standardwert in kcal: Wert, der seit 29.06.2026 bei 95 % der Einheiten nicht unterschritten wurde (Apple Watch, Auswertung 11.11.2026):
      Gym (Studio) 232, Homegym 164; Spaziergänge in zwei Gruppen (Grenze 240 kcal, dazwischen gibt es kaum Werte): klein 90 (n 113, Median 184), groß 261 (n 43, Median 294).
@@ -401,14 +401,14 @@ html.standalone .hero { top: 44px; }
   var DAY_ALLTAG = [420, 310, 420, 310, 420, 280, 280];
   function defOf(k, slot) {
     var s = slot >= 0 && slot <= 6 ? slot : 0;
-    if (k === "surplus") return s >= 5 ? 0 : DEFAULTS.surplus;
+    if (k === "surplus") return DEFAULTS.surplus;   /* ab 30.11.2026 taeglich +180, auch Sa und So (vorher Mo bis Fr +250, Wochenende 0) */
     if (k === "t1") return DAY_T1[s];
     if (k === "a1" || k === "a2" || k === "a3") return defType(Number(k.charAt(1)), s);
     if (k === "alltag") return DAY_ALLTAG[s];
     return DEFAULTS[k];
   }
   /* ruhe: leer = Standard 2050, ein eingetragener Wert überschreibt ihn; in Neon steht immer der wirksame Wert, nie 0 */
-  var RESET_KEYS = ["t1", "t2", "t3", "a1", "a2", "a3", "alltag", "essen", "ist", "ruhe", "surplus"];   /* surplus ab v1.14.1 mit dabei: der Reset setzt die Stufe auf den Phasenstandard (werktags DEFAULTS.surplus, Sa und So 0), damit eine Stufenaenderung nur an einer Stelle im Code gepflegt werden muss */
+  var RESET_KEYS = ["t1", "t2", "t3", "a1", "a2", "a3", "alltag", "essen", "ist", "ruhe", "surplus"];   /* surplus ab v1.14.1 mit dabei: der Reset setzt die Stufe auf den Phasenstandard (seit v1.15.0 taeglich DEFAULTS.surplus), damit eine Stufenaenderung nur an einer Stelle im Code gepflegt werden muss */
   var KEYS = Object.keys(DEFAULTS);
   var SLOT_COUNT = 7;   /* 0 = Montag bis 6 = Sonntag */
   var DAY_SHORT = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];   /* kurz, damit die Kopfzeile bei keinem Wochentag umbricht */
@@ -418,7 +418,7 @@ html.standalone .hero { top: 44px; }
   var inputs = {};
   var noteEl = document.getElementById("reset-note");
 
-  /* Stufe Standard: Mo bis Fr +250, Sa und So 0 (Lean Gain Phase 3, Wellenschema v2 ab 30.11.2026; vorher +150); ändert sich die Stufe, hier und in den Stufen Buttons anpassen */
+  /* Stufe Standard: taeglich +180 inkl. Sa und So (Lean Gain Phase 3, Wellenschema v4 ab 30.11.2026; vorher Mo bis Fr +150, Wochenende 0); ändert sich die Stufe, hier und in den Stufen Buttons anpassen */
   function sanitize(obj, slot) {
     var out = {};
     KEYS.forEach(function (k) {
