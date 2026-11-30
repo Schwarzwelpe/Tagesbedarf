@@ -295,7 +295,7 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
   <section id="v-phase" aria-label="Phase" hidden></section>
   <section id="v-gew" aria-label="Gewicht" hidden></section>
 
-  <p class="foot"><button type="button" id="logout">Zugang zurücksetzen</button><br>v1.15.0</p>
+  <p class="foot"><button type="button" id="logout">Zugang zurücksetzen</button><br>v1.15.1</p>
 </main>
 
 <nav class="tabs" aria-label="Ansicht wählen">
@@ -316,7 +316,7 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
   var KEY_PW = "bilanz-zugang-v1", KEY_CACHE = "bilanz-cache-v1";
   var BAND = 100;               /* Zielband in kcal */
   var P = { kgCut: 0.115, kg1000: 0.14, kwBand: 100, evAb: 300 }; /* Rückfallwerte, die echten stehen in Neon (v_parameter) */
-  var SOLL = {};                          /* je Gruppe: Plan Fettzuwachs, Altlast, Cut Tage (v_gruppe_soll) */
+  var SOLL = {};                          /* je Gruppe: Plan Fettzuwachs, Abstand zum Ziel (Spalte altlast_kg), Cut Tage (v_gruppe_soll) */
   var MINUS = "−";
 
   var Q_DAYS = "select to_char(log_date,'YYYY-MM-DD') as d, phase_name, phase_type, ruhe::float8 as ruhe, aktiv::float8 as aktiv, workouts::float8 as workouts, alltag::float8 as alltag, workouts_n::int as workouts_n, gegessen::float8 as gegessen, protein_g::float8 as protein_g, carbs_g::float8 as carbs_g, fat_g::float8 as fat_g, verbrauch::float8 as verbrauch, saldo::float8 as saldo, stufe::float8 as stufe, ziel::float8 as ziel, gruppe, abw_kum::float8 as abw_kum, tage_kum::int as tage_kum, to_char(gruppe_start,'YYYY-MM-DD') as gruppe_start from v_tagesbilanz order by log_date";
@@ -540,12 +540,14 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
     var k = x.kum, fac = cf(), kgC = P.kgCut, s = SOLL[x.gruppe], quellen = [], g, h = "", bis = "bis " + wd(x.d) + " " + dm(x.d);
     for (g in SOLL) { if (SOLL[g].fuer === x.gruppe) quellen.push(g); }
     if (s) {
-      /* Aufbau: Plan (inklusive Altlast) plus Drift ergibt die Cuttage, die der nächste Cut abarbeiten muss */
+      /* Aufbau: Plan (inklusive Abstand zum Ziel) plus Drift ergibt die Cuttage, die der nächste Cut abarbeiten muss */
       var plan = (s.fett + s.alt) / kgC, drift = k * fac, tot = plan + drift;
-      h += row("Cuttage Plan", nf1.format(plan), "Cuttage", "", nf2.format(s.fett + s.alt) + " kg Fett: Plan " + nf2.format(s.fett) + (s.alt > 0 ? " plus Altlast " + nf2.format(s.alt) : ""));
+      h += row("Cuttage Plan", nf1.format(plan), "Cuttage", "", nf2.format(s.fett + s.alt) + " kg Fett: Plan " + nf2.format(s.fett) + (s.alt > 0 ? " plus Abstand zum Ziel " + nf2.format(s.alt) : ""));
       h += row("Cuttage Drift", sc(drift), "Cuttage", "", "netto, über und unter Plan verrechnet, " + bis);
       h += row("Erforderlich" + (s.fuer ? " für " + esc(s.fuer) : ""), nf1.format(tot), "Cuttage", "calc", "Plan plus Drift");
-      if (s.cut > 0) h += row("Kür Tage" + (s.fuer ? " in " + esc(s.fuer) : ""), nf1.format(Math.max(0, s.cut - tot)), "Tage", "calc", "bei " + s.cut + " Cut Tagen, weniger je mehr Drift");
+      if (s.cut > 0) h += tot > s.cut
+        ? row("Rest für den nächsten Cut", nf1.format(tot - s.cut), "Cuttage", "calc", "passt nicht in " + s.cut + " Cut Tage" + (s.fuer ? " von " + esc(s.fuer) : "") + ", geht Richtung Ziel in den Cut danach")
+        : row("Kür Tage" + (s.fuer ? " in " + esc(s.fuer) : ""), nf1.format(s.cut - tot), "Tage", "calc", "bei " + s.cut + " Cut Tagen, weniger je mehr Drift");
     } else if (quellen.length) {
       /* Cut: erforderlich aus den Aufbauphasen, geleistet aus den eigenen Cut Tagen */
       var erf = 0;
@@ -553,7 +555,7 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
       var gel = x.nk - k * fac, offen = erf - gel;
       h += row("Cuttage erforderlich", nf1.format(erf), "Cuttage", "", "aus " + quellen.map(esc).join(", ") + " samt Drift");
       h += row("Cuttage geleistet", nf1.format(gel), "Cuttage", "", x.nk + (x.nk === 1 ? " Cut Tag" : " Cut Tage") + ", netto, " + bis);
-      h += row(offen > 0 ? "Noch offen" : "Kür Tage", nf1.format(Math.abs(offen)), "Cuttage", "calc", offen > 0 ? "bis die Altlast abgebaut ist" : "über die Altlast hinaus");
+      h += row(offen > 0 ? "Noch offen" : "Kür Tage", nf1.format(Math.abs(offen)), "Cuttage", "calc", offen > 0 ? "bis Phase und Abstand zum Ziel abgebaut sind" : "über die Pflicht hinaus");
     } else {
       h += row(Math.abs(k) < 50 ? "Cuttage" : k > 0 ? "Cuttage dazugekommen" : "Cuttage weggefallen", (Math.abs(k) < 50 ? "0,0" : (k < 0 ? "−" : "+") + cut(k)), "Cuttage", "", "netto, über und unter Plan verrechnet, " + bis);
     }
