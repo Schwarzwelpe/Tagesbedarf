@@ -243,6 +243,24 @@ svg text { font-family: var(--font); }
 details { border-top: 1px solid var(--line); }
 details summary { cursor: pointer; padding: 12px 16px; font-weight: 700; font-size: 0.9rem; color: var(--input-ink); list-style: none; }
 details summary::-webkit-details-marker { display: none; }
+/* Status Karte und Faltbereiche (v1.16.0) */
+.status { padding: 0; }
+.shead { display: flex; align-items: center; gap: 12px; padding: 16px 16px 12px; }
+.sdot { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 1.3rem; font-weight: 800; color: #fff; }
+.sdot.gruen { background: var(--good); } .sdot.warn { background: var(--warn); } .sdot.rot { background: var(--over); }
+.stitle { font-size: 1.3rem; font-weight: 800; line-height: 1.2; }
+.ssub { color: var(--muted); font-size: 0.82rem; margin-top: 2px; }
+.sline { padding: 10px 16px; border-top: 1px solid var(--line); }
+.sline .slab { display: block; color: var(--muted); font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
+.sline .stxt { font-size: 1rem; line-height: 1.35; }
+.sline .stxt b { font-weight: 800; }
+details.fold { border-top: 0; }
+details.fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; color: var(--ink); }
+details.fold > summary .ft { display: block; font-weight: 800; font-size: 1rem; }
+details.fold > summary small { display: block; color: var(--muted); font-weight: 500; font-size: 0.76rem; margin-top: 1px; }
+details.fold > summary::after { content: "›"; flex: none; font-size: 1.5rem; line-height: 1; color: var(--muted); transition: transform 0.15s; }
+details.fold[open] > summary::after { transform: rotate(90deg); }
+details.fold[open] > summary { border-bottom: 1px solid var(--line); }
 table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
 th, td { padding: 7px 8px; text-align: right; border-top: 1px solid var(--line); }
 th { color: var(--muted); font-weight: 700; font-size: 0.72rem; }
@@ -295,7 +313,7 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
   <section id="v-phase" aria-label="Phase" hidden></section>
   <section id="v-gew" aria-label="Gewicht" hidden></section>
 
-  <p class="foot"><button type="button" id="logout">Zugang zurücksetzen</button><br>v1.15.1</p>
+  <p class="foot"><button type="button" id="logout">Zugang zurücksetzen</button><br>v1.16.0</p>
 </main>
 
 <nav class="tabs" aria-label="Ansicht wählen">
@@ -376,7 +394,7 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
 
   /* ---------- Daten ---------- */
   var days = [], byDate = {}, body = [], bodyBy = {}, fetchedAt = null;
-  var st = { hist: [], tab: "tag", sel: null, month: null, range: 28, hover: null, wsel: null, grp: null };
+  var st = { hist: [], tab: "tag", sel: null, month: null, range: 28, hover: null, wsel: null, grp: null, open: {} };
 
   function evShow(d) { var x = byDate[d]; return !!(EV[d] && x && x.abw != null && Math.abs(x.abw) > P.evAb); } /* Ereignis nur bei großer Abweichung, Schwelle in Neon (ereignis_ab_kcal) */
   function num(v) { return v == null || v === "" ? null : Number(v); }
@@ -540,22 +558,25 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
     var k = x.kum, fac = cf(), kgC = P.kgCut, s = SOLL[x.gruppe], quellen = [], g, h = "", bis = "bis " + wd(x.d) + " " + dm(x.d);
     for (g in SOLL) { if (SOLL[g].fuer === x.gruppe) quellen.push(g); }
     if (s) {
-      /* Aufbau: Plan (inklusive Abstand zum Ziel) plus Drift ergibt die Cuttage, die der nächste Cut abarbeiten muss */
-      var plan = (s.fett + s.alt) / kgC, drift = k * fac, tot = plan + drift;
-      h += row("Cuttage Plan", nf1.format(plan), "Cuttage", "", nf2.format(s.fett + s.alt) + " kg Fett: Plan " + nf2.format(s.fett) + (s.alt > 0 ? " plus Abstand zum Ziel " + nf2.format(s.alt) : ""));
-      h += row("Cuttage Drift", sc(drift), "Cuttage", "", "netto, über und unter Plan verrechnet, " + bis);
-      h += row("Erforderlich" + (s.fuer ? " für " + esc(s.fuer) : ""), nf1.format(tot), "Cuttage", "calc", "Plan plus Drift");
-      if (s.cut > 0) h += tot > s.cut
-        ? row("Rest für den nächsten Cut", nf1.format(tot - s.cut), "Cuttage", "calc", "passt nicht in " + s.cut + " Cut Tage" + (s.fuer ? " von " + esc(s.fuer) : "") + ", geht Richtung Ziel in den Cut danach")
-        : row("Kür Tage" + (s.fuer ? " in " + esc(s.fuer) : ""), nf1.format(s.cut - tot), "Tage", "calc", "bei " + s.cut + " Cut Tagen, weniger je mehr Drift");
+      /* Aufbau: Pflicht der Phase plus Drift. Was vom festen Cutfenster übrig bleibt, geht Richtung Ziel. */
+      var pf = s.fett / kgC, drift = k * fac, tot = pf + drift;
+      h += row("Pflicht der Phase", nf1.format(pf), "Cuttage", "", nf2.format(s.fett) + " kg Fett im Aufbau laut Plan");
+      h += row("Drift", sc(drift), "Cuttage", "", "Feste und Abweichungen, netto, " + bis);
+      h += row("Gebraucht" + (s.fuer ? " in " + esc(s.fuer) : ""), nf1.format(tot), "Cuttage", "calc", "Pflicht plus Drift");
+      if (s.cut > 0) {
+        var zt = Math.min(Math.max(s.cut - pf, 0), s.alt / kgC);
+        h += tot > s.cut
+          ? row("Rest für den nächsten Cut", nf1.format(tot - s.cut), "Cuttage", "calc", "passt nicht in " + s.cut + " Cut Tage" + (s.fuer ? " von " + esc(s.fuer) : ""))
+          : row("Richtung Ziel übrig", nf1.format(Math.max(0, zt - drift)), "Tage", "calc", "von " + nf1.format(zt) + " geplanten Tagen im " + (s.fuer ? esc(s.fuer) : "Cut") + ", Abstand zum Ziel " + nf2.format(s.alt) + " kg");
+      }
     } else if (quellen.length) {
       /* Cut: erforderlich aus den Aufbauphasen, geleistet aus den eigenen Cut Tagen */
       var erf = 0;
-      quellen.forEach(function (q) { var o = SOLL[q]; erf += (o.alt + o.fett) / kgC + lastKum(q) * fac; });
+      quellen.forEach(function (q) { var o = SOLL[q]; erf += o.fett / kgC + lastKum(q) * fac; });
       var gel = x.nk - k * fac, offen = erf - gel;
-      h += row("Cuttage erforderlich", nf1.format(erf), "Cuttage", "", "aus " + quellen.map(esc).join(", ") + " samt Drift");
+      h += row("Cuttage erforderlich", nf1.format(erf), "Cuttage", "", "Pflicht aus " + quellen.map(esc).join(", ") + " samt Drift");
       h += row("Cuttage geleistet", nf1.format(gel), "Cuttage", "", x.nk + (x.nk === 1 ? " Cut Tag" : " Cut Tage") + ", netto, " + bis);
-      h += row(offen > 0 ? "Noch offen" : "Kür Tage", nf1.format(Math.abs(offen)), "Cuttage", "calc", offen > 0 ? "bis Phase und Abstand zum Ziel abgebaut sind" : "über die Pflicht hinaus");
+      h += row(offen > 0 ? "Noch offen" : "Kür Tage", nf1.format(Math.abs(offen)), "Cuttage", "calc", offen > 0 ? "bis die Phase abgebaut ist" : "Richtung Ziel, über die Pflicht hinaus");
     } else {
       h += row(Math.abs(k) < 50 ? "Cuttage" : k > 0 ? "Cuttage dazugekommen" : "Cuttage weggefallen", (Math.abs(k) < 50 ? "0,0" : (k < 0 ? "−" : "+") + cut(k)), "Cuttage", "", "netto, über und unter Plan verrechnet, " + bis);
     }
@@ -608,15 +629,110 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
     o.rg = rg; o.ursache = rr !== "halten" && rg === "halten" ? rr : null;
     o.s1 = rg === "senken" ? Math.max(0, s0 - T.schritt) : rg === "erhoehen" ? s0 + T.schritt : s0;
     for (var i = 0; i < days.length; i++) { var x = days[i]; if (x.d >= ch && x.gruppe === g.g && wk5(x.d) && x.stufe != null) { o.ist = x.stufe; break; } }
-    o.state = o.ist == null ? "faellig" : o.ist === o.s1 ? "erledigt" : "offen";
+    /* Bleibt die Stufe, gibt es nichts umzusetzen: der Check ist damit erledigt (v1.16.0, vorher blieb er rot "fällig", bis ein Tag nach dem Check in Neon stand) */
+    o.state = o.s1 === o.s0 ? "erledigt" : o.ist == null ? "faellig" : o.ist === o.s1 ? "erledigt" : "offen";
     return o;
   }
-  function kursBlock(c) {
+  /* Waage gegen Rechnung: eine Rechnung für Detailzeilen und Status Karte (v1.16.0) */
+  function waageCalc(c) {
+    var x = c.last, end = x.d, start = addDays(c.first.d, T.anlauf), s28 = addDays(end, -(T.fenster - 1)); if (s28 > start) start = s28;
+    var len = diffDays(start, end) + 1, o = { start: start, end: end, len: len };
+    if (len < 14) { o.state = "frueh"; return o; }
+    var tr = trend(start, end), n = 0, ss = 0, st2 = 0, sa = 0, se = 0;
+    c.ds.forEach(function (d) { if (d.d < start || d.d > end || d.saldo == null || d.abw == null) return; n++; ss += d.saldo; st2 += d.stufe || 0; sa += d.abw; if (Math.abs(d.abw) > P.evAb) se += d.abw; });
+    if (!(tr && n >= 10)) { o.state = "daten"; return o; }
+    var sm = ss / n, real = sm - T.luecke, exp = (real - T.mkcal) * 7 / T.kcalkg + T.mkg, diff = tr.slope - exp;
+    var sdE = T.sd * (len >= 28 ? 1 : len >= 21 ? 1.3 : 1.9), prelim = len < T.ampelMin, a = Math.abs(diff), amp = a <= sdE ? "gruen" : a <= 2 * sdE ? "warn" : "rot";
+    o.state = "ok"; o.tr = tr; o.n = n; o.sm = sm; o.st2 = st2; o.sa = sa; o.se = se; o.exp = exp; o.diff = diff; o.sdE = sdE; o.prelim = prelim; o.amp = amp;
+    return o;
+  }
+
+  /* Status Karte (v1.16.0): eine Ampel, eine Handlung, der nächste Termin, vier Kennzahlen.
+     Rot nur, wenn Rod etwas tun muss. Gelb: beobachten. Grün: nichts zu tun.
+     Die Details stehen darunter in Faltbereichen. */
+  function statusBlock(c) {
+    var x = c.last, t0 = today(), lvl = 0, S = { title: "Im Plan", sub: "", todo: "" }, rows = "";
+    var AMP = ["gruen", "warn", "rot"], stufeTxt = "Watch plus " + fmt(x.stufe);
+    function raise(l, title, todo, sub) { if (l > lvl) { lvl = l; S.title = title; S.todo = todo; S.sub = sub || ""; } }
+    function mk(l, txt) { return '<span class="s-' + AMP[l] + '">' + (l === 0 ? "✓ " : "● ") + txt + "</span>"; }
+    function kgs(v) { return (v < 0 ? MINUS : "+") + f2(Math.abs(v)); }
+    var checks = CHK.filter(function (q) { return q.g === c.g; });
+    var past = checks.filter(function (q) { return q.d <= t0; }), next = checks.filter(function (q) { return q.d > t0; })[0], lastPs = null;
+    var act = null;
+    past.forEach(function (q, qi) {
+      var ps = checkStatus(q.d, c, q.art);
+      if (!(qi === past.length - 1 || ps.state === "faellig" || ps.state === "offen")) return;
+      if (qi === past.length - 1) lastPs = ps;
+      if (ps.state !== "daten" && ps.state !== "erledigt" && ps.s1 !== ps.s0) act = ps; /* der jüngste offene Check zählt */
+    });
+    if (act) raise(2, "Stufe ändern", "<b>Stufe von +" + act.s0 + " auf +" + act.s1 + " kcal setzen.</b> Ab Mo " + dm(act.d) + " in Neon eintragen.", "Ergebnis des Checks " + dm(act.d));
+    /* Zeile Stufe */
+    if (lastPs) {
+      var zw = lastPs.art === "zwischen", cl = (zw ? "Zwischencheck " : "Check ") + dm(lastPs.d), thr = zw ? T.zwSenken : T.senken;
+      if (lastPs.state === "daten") {
+        raise(1, "Wiegungen fehlen", "<b>Morgens wiegen.</b> Für den " + cl + " fehlen Wiegungen oder die Stufe im Fenster.", "");
+        rows += row("Stufe +" + fmt(x.stufe), mk(1, "offen"), "", "", cl + ": zu wenig Wiegungen");
+      } else if (lastPs.state !== "erledigt" && lastPs.s1 !== lastPs.s0) {
+        rows += row("Stufe +" + fmt(x.stufe), mk(2, "ändern"), "", "", cl + ": Waage " + kgs(lastPs.tr.slope) + " kg/Woche, Stufe soll auf +" + lastPs.s1);
+      } else {
+        rows += row("Stufe +" + fmt(x.stufe), mk(0, "bleibt"), "", "", cl + ": Waage " + kgs(lastPs.tr.slope) + " kg/Woche, " + (lastPs.ursache ? "zu hoch wegen Essen über Plan, nicht wegen der Stufe" : "Grenze +" + f2(thr) + (zw ? ", nur hinschauen" : "")));
+      }
+    } else rows += row("Stufe +" + fmt(x.stufe), mk(0, "läuft"), "", "", "noch kein Check seit Phasenstart");
+    /* Zeile Essen (letzte Tage gegen Ziel, Großtage getrennt, gleiche Regel wie früher "Drift Warnung") */
+    var dn = 0, dsum = 0, en = 0, esum = 0, dcut = addDays(x.d, -(T.driftTage - 1));
+    c.ds.forEach(function (d) { if (d.d >= dcut && d.abw != null) { dn++; dsum += d.abw; if (Math.abs(d.abw) > P.evAb) { en++; esum += d.abw; } } });
+    if (dn >= 7) {
+      var rn = dn - en, rsum = dsum - esum, rM = rn ? rsum / rn : 0, bigTxt = en ? " " + en + (en === 1 ? " Großtag" : " Großtage") + " (" + sgn(esum) + " kcal)" + (esum > 0 ? " stehen schon in der Cut Rechnung." : ".") : "";
+      if (Math.abs(dsum / dn) <= T.driftKcal) rows += row("Essen", mk(0, "im Ziel"), "", "", "Ø " + sgn(dsum / dn) + " kcal pro Tag gegen das Ziel, letzte " + dn + " Tage");
+      else if (en > 0 && rn >= 3 && Math.abs(rM) <= T.driftKcal) rows += row("Essen", mk(0, "im Ziel"), "", "", "Ø " + sgn(rM) + " kcal pro Tag." + bigTxt);
+      else if (rM > T.driftKcal) { raise(2, "Essen aufs Ziel bringen", "<b>Tage in Yazio genauer aufs Ziel verplanen.</b> Ø " + sgn(rM) + " kcal pro Tag über dem Ziel" + (en ? " (ohne Großtage)" : "") + ".", ""); rows += row("Essen", mk(2, "über Ziel"), "", "", "Ø " + sgn(rM) + " kcal pro Tag, letzte " + dn + " Tage" + (en ? " ohne Großtage" : "")); }
+      else if (rM < -T.driftKcal) { raise(1, "Essen unter Ziel", "<b>Das Ziel erreichen,</b> sonst bleibt der Aufbau aus. Ø " + sgn(rM) + " kcal pro Tag unter dem Ziel.", ""); rows += row("Essen", mk(1, "unter Ziel"), "", "", "Ø " + sgn(rM) + " kcal pro Tag, letzte " + dn + " Tage"); }
+      else rows += row("Essen", mk(1, "beobachten"), "", "", "noch zu wenige Tage ohne Großtage für eine klare Aussage");
+    } else rows += row("Essen", "–", "", "", "weniger als 7 Tage mit Ziel");
+    /* Zeile Waage gegen Rechnung, in Klartext statt Zahlen zum Deuten */
+    var w = waageCalc(c);
+    if (w.state === "ok") {
+      var below = w.diff < 0, lbl = w.amp === "gruen" ? "passt" : below ? "steigt langsamer" : "steigt schneller";
+      var expTxt = "Nach den Kalorien müsstest du ca. " + kgs(w.exp) + " kg pro Woche " + (w.exp >= 0 ? "zunehmen" : "abnehmen") + ", die Waage zeigt " + kgs(w.tr.slope) + ".";
+      var why = below ? " Mögliche Gründe: Yazio erfasst etwas zu viel, die Watch rechnet zu viel Verbrauch oder die Waage hinkt (Wasser)." : " Mögliche Gründe: Yazio erfasst etwas zu wenig, die Watch rechnet zu wenig Verbrauch oder Wasser treibt die Waage hoch.";
+      var nxd = next ? " Das klärt der Check am " + dm(next.d) : "";
+      if (w.prelim) rows += row("Waage und Kalorien", mk(0, "vorläufig"), "", "", expTxt + " Die Ampel gilt erst ab " + T.ampelMin + " Tagen.");
+      else if (w.amp === "gruen") rows += row("Waage und Kalorien", mk(0, "passt"), "", "", "Waage und Kalorien passen zusammen. " + expTxt);
+      else {
+        raise(1, "Im Plan, Waage beobachten", "<b>Nichts ändern.</b> Weiter " + stufeTxt + ". Die Waage steigt " + (below ? "langsamer" : "schneller") + ", als es die Kalorien erwarten lassen. Wir beobachten das" + (next ? " bis zum Check am " + dm(next.d) : "."), "Waage und Kalorien passen noch nicht ganz zusammen");
+        rows += row("Waage und Kalorien", mk(1, lbl), "", "", expTxt + why + nxd);
+      }
+    } else rows += row("Waage und Kalorien", "–", "", "", w.state === "frueh" ? "zu früh, der Trend startet nach dem Anlauf" : "zu wenig Wiegungen im Fenster");
+    /* Zeile Cut: das Fenster ist fest. Erst die Pflicht der Phase plus Drift, was übrig bleibt, geht Richtung Ziel (Wellenschema v5 und v6) */
+    var so = SOLL[c.g];
+    if (so && x.kum != null && so.cut > 0) {
+      var pf = so.fett / P.kgCut, dr = x.kum * cf(), zielT = Math.min(Math.max(so.cut - pf, 0), so.alt / P.kgCut), uebrig = Math.max(0, zielT - dr), cn = "Cut" + (so.fuer ? " " + esc(so.fuer).replace(/^Cut\s*/i, "") : "");
+      var basis = so.cut + " Tage Fenster. Pflicht für die Phase " + nf0.format(Math.round(pf)) + " Tage, Feste und Abweichungen bisher " + nf1.format(dr) + ". ";
+      if (pf + dr > so.cut) rows += row(cn, mk(1, "Rest in Cut danach"), "", "", basis + nf1.format(pf + dr - so.cut) + " Tage passen nicht mehr hinein und gehen in den nächsten Cut.");
+      else {
+        var kT = P.kgCut / P.kg1000 * 1000, puffer = uebrig * kT; /* 1 Kürtag = so viele kcal Überschuss */
+        rows += row(cn, mk(uebrig < 3 ? 1 : 0, uebrig < 3 ? "knapp" : "reicht"), "", "", so.cut + " Tage Fenster, Pflicht für die Phase " + nf0.format(Math.round(pf)) + " Tage, Feste und Abweichungen bisher " + nf1.format(dr) + ".");
+        rows += row("Kürtage übrig", nf1.format(uebrig), "Tage", "", "1 Kürtag geht verloren durch ca. " + nf0.format(Math.round(kT / 10) * 10) + " kcal Überschuss. Puffer: ca. " + nf0.format(Math.round(puffer / 100) * 100) + " kcal, das sind " + nf1.format(puffer / 1000) + " Tage mit je +1.000 kcal über Plan.");
+      }
+    }
+    if (lvl === 0) S.todo = "<b>Nichts zu tun.</b> Weiter wie geplant, " + stufeTxt + ".";
+    var nx = next ? "<b>" + wd(next.d) + " " + dm(next.d) + "</b>, in " + diffDays(t0, next.d) + (diffDays(t0, next.d) === 1 ? " Tag" : " Tagen") + ": " + (next.art === "zwischen" ? "Zwischencheck, nur hinschauen." : "Check der Stufe, Waage der 28 Tage davor.") : "Kein Check mehr geplant.";
+    return '<div class="sheet status"><div class="shead"><span class="sdot ' + AMP[lvl] + '">' + (lvl === 0 ? "✓" : "!") + '</span><div><div class="stitle">' + S.title + "</div>" + (S.sub ? '<div class="ssub">' + S.sub + "</div>" : "") + "</div></div>" +
+      '<div class="sline"><span class="slab">Jetzt</span><span class="stxt">' + S.todo + "</span></div>" +
+      '<div class="sline"><span class="slab">Als Nächstes</span><span class="stxt">' + nx + "</span></div>" + rows + "</div>";
+  }
+  /* Faltbereich mit kurzer Erklärung; offen oder zu bleibt beim Neuzeichnen erhalten */
+  function fold(key, title, hint, inner) {
+    if (!inner) return "";
+    return '<div class="sheet"><details class="fold" data-k="' + key + '"' + (st.open[key] ? " open" : "") + '><summary><span><span class="ft">' + title + "</span><small>" + hint + "</small></span></summary>" + inner + "</details></div>";
+  }
+
+  function kursBlock(c, bare) {
     var x = c.last, t0 = today(), h = "", i;
     var checks = CHK.filter(function (q) { return q.g === c.g; });
     var aufbau = x.pt === "lean_gain" || (x.pt == null && /Lean Gain/i.test(c.g));
     if (!aufbau && !checks.length) return "";
-    h += '<div class="sheet"><div class="kwhead">Kurs und Check</div>';
+    if (!bare) h += '<div class="sheet"><div class="kwhead">Kurs und Check</div>';
     /* Check Status */
     var past = checks.filter(function (q) { return q.d <= t0; }), next = checks.filter(function (q) { return q.d > t0; })[0];
     /* Zeigt den letzten Check und jeden früheren, dessen Aktion noch offen ist */
@@ -654,24 +770,20 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
       }
     }
     if (aufbau) {
-      var end = x.d, start = addDays(c.first.d, T.anlauf), s28 = addDays(end, -(T.fenster - 1)); if (s28 > start) start = s28;
-      var len = diffDays(start, end) + 1;
-      if (len < 14) {
+      var w = waageCalc(c), end = w.end, start = w.start, len = w.len;
+      if (w.state === "frueh") {
         h += row("Waage gegen Rechnung", '<span class="s-warn">zu früh</span>', "", "", len < 1 ? "Anlauf läuft bis " + dm(addDays(c.first.d, T.anlauf - 1)) + ", Trend startet am " + dm(start) : "Trend startet nach dem Anlauf, vorläufig ab " + dm(addDays(start, 13)) + " (14 Tage)");
-      } else {
-        var tr = trend(start, end), n = 0, ss = 0, st2 = 0, sa = 0, se = 0;
-        c.ds.forEach(function (d) { if (d.d < start || d.d > end || d.saldo == null || d.abw == null) return; n++; ss += d.saldo; st2 += d.stufe || 0; sa += d.abw; if (Math.abs(d.abw) > P.evAb) se += d.abw; });
-        if (tr && n >= 10) {
-          var sm = ss / n, real = sm - T.luecke, exp = (real - T.mkcal) * 7 / T.kcalkg + T.mkg, diff = tr.slope - exp;
-          var sdE = T.sd * (len >= 28 ? 1 : len >= 21 ? 1.3 : 1.9), prelim = len < T.ampelMin, a = Math.abs(diff), amp = a <= sdE ? "gruen" : a <= 2 * sdE ? "warn" : "rot";
+      } else if (w.state === "ok") {
+        {
+          var tr = w.tr, n = w.n, sm = w.sm, st2 = w.st2, sa = w.sa, se = w.se, exp = w.exp, diff = w.diff, sdE = w.sdE, prelim = w.prelim, amp = w.amp;
           var label = amp === "gruen" ? "● passt" : amp === "warn" ? "● weicht etwas ab" : "● weicht stark ab";
-          function kgw(v) { return (v < 0 ? MINUS : "+") + f2(Math.abs(v)); }
+          var kgw = function (v) { return (v < 0 ? MINUS : "+") + f2(Math.abs(v)); };
           {
             var rt = regel(tr.slope, "regulaer"), tl = rt === "senken" ? ["s-rot", "● über der Grenze"] : rt === "erhoehen" ? ["s-warn", "● unter Zielbereich"] : tr.slope < 0 ? ["s-warn", "● fällt"] : ["s-gruen", "● unter der Grenze"];
             h += row("Tempo", '<span class="' + tl[0] + '">' + tl[1] + "</span>", "", "", "Waage " + kgw(tr.slope) + " kg/Woche. " + (aktiv(T.erhoehen) ? "Zielbereich +" + f2(T.erhoehen) + " bis +" + f2(T.senken) + ": darüber senkt der Check die Stufe, darunter erhöht er" : "Grenze +" + f2(T.senken) + ": darüber senkt der Check die Stufe, darunter bleibt sie") +
               (len < T.fenster ? " (vorläufig nach " + len + " Tagen)" : "") + (next && next.art === "zwischen" ? ". Der Zwischencheck " + dm(next.d) + " reagiert erst ab +" + f2(T.zwSenken) : ""));
           }
-          h += row("Waage gegen Rechnung", prelim ? '<span class="s-warn">vorläufig</span>' : '<span class="s-' + amp + '">' + label + "</span>", "", "", prelim ? "Ampel ab " + dm(addDays(start, T.ampelMin - 1)) + " (" + T.ampelMin + " Tage), bisher " + len + " Tage" : len + " Tage (" + dm(start) + " bis " + dm(end) + "), prüft die Kalorienrechnung, nicht das Tempo");
+          h += row("Waage gegen Rechnung", prelim ? '<span class="s-warn">vorläufig</span>' : '<span class="s-' + (amp === "rot" ? "warn" : amp) + '">' + label + "</span>", "", "", prelim ? "Ampel ab " + dm(addDays(start, T.ampelMin - 1)) + " (" + T.ampelMin + " Tage), bisher " + len + " Tage" : len + " Tage (" + dm(start) + " bis " + dm(end) + "), prüft die Kalorienrechnung, nicht das Tempo");
           h += row("Waage", kgw(tr.slope), "kg/Woche", "", "Regression, " + tr.n + " Wiegungen");
           h += row("Kalorien erwarten", kgw(exp), "kg/Woche", "", "Saldo " + sgn(sm) + " minus Watch Lücke " + T.luecke + ", Muskel " + f2(T.mkg) + " kg/Woche");
           h += row("Differenz", kgw(diff), "kg/Woche", "calc", "≈ " + sgn(diff * T.kcalkg / 7) + " kcal pro Tag, Ampel grün bis ±" + f2(sdE) + ", gelb bis ±" + f2(2 * sdE));
@@ -686,17 +798,17 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
               ? "Die Waage steigt schneller, als die Kalorien erklären. Prüfen: Yazio an Festen und Restaurant Tagen zu knapp, Watch Lücke größer als " + T.luecke + " kcal, Stufe zu hoch."
               : "Die Waage steigt langsamer, als die Kalorien erklären. Prüfen: Yazio übererfasst, Watch zeigt zu viel Verbrauch, Muskelaufbau unter dem Deckel.") + "</div>";
           }
-        } else h += row("Waage gegen Rechnung", '<span class="s-warn">zu wenig Daten</span>', "", "", "mindestens 8 Wiegungen und 10 Tage mit Ziel im Fenster");
-      }
+        }
+      } else h += row("Waage gegen Rechnung", '<span class="s-warn">zu wenig Daten</span>', "", "", "mindestens 8 Wiegungen und 10 Tage mit Ziel im Fenster");
     }
-    return h + "</div>";
+    return bare ? h : h + "</div>";
   }
 
   /* ---------- Gewichtsverlauf: Erwartung gegen Ist (v1.14.0) ---------- */
   /* Erwartung je Tag = Anker (Waage am Cut Ende) + Wasser (lineare Rampe) + Summe der Tagesbilanzen.
      Tagesbilanz = (Saldo minus Watch Lücke minus Muskel kcal) / kcal pro kg + Muskel kg pro Woche / 7, dieselbe Rechnung wie "Kalorien erwarten" im Kurs.
      Die Parameter liegen in Neon (erw_anker_kg, erw_anker_datum, erw_wasser_kg, erw_wasser_tage, erw_band_kg). Ohne Anker erscheint der Block nicht. */
-  function gewichtBlock(c) {
+  function gewichtBlock(c, bare) {
     var x = c.last, aufbau = x.pt === "lean_gain" || (x.pt == null && /Lean Gain/i.test(c.g));
     if (!aufbau || T.ankerKg == null || T.ankerDat == null) return "";
     var as = String(Math.round(T.ankerDat)), ad = as.slice(0, 4) + "-" + as.slice(4, 6) + "-" + as.slice(6, 8);
@@ -718,7 +830,7 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
       ws = addDays(ws, 7);
     }
     if (!wks.length) return "";
-    var h = '<div class="sheet"><div class="kwhead">Gewichtsverlauf: Erwartung gegen Ist</div>';
+    var h = bare ? "" : '<div class="sheet"><div class="kwhead">Gewichtsverlauf: Erwartung gegen Ist</div>';
     h += row("Start", f1(T.ankerKg), "kg", "", "Waage am Cut Ende, " + dm(ad));
     if (lastW) {
       var dl = lastW.kg - lastW.e, al = Math.abs(dl), cl = al <= T.bandKg ? "s-gruen" : al <= 2 * T.bandKg ? "s-warn" : "s-rot";
@@ -732,7 +844,7 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
     h += '<div class="legend"><span>✓ Wochenmittel im Band ±' + f1(T.bandKg) + " kg</span><span>● außerhalb</span></div>";
     h += '<div class="info" style="margin:0 14px 12px">Erwartung = ' + f1(T.ankerKg) + " kg am Cut Ende + " + f1(T.wasserKg) + " kg Wasser, Glykogen und Darminhalt (kommen in " + T.wasserTage + " Tagen zurück) + die Kalorienbilanz seit " + dm(ad) + " (Saldo minus Watch Lücke " + T.luecke + " kcal, Muskel " + f2(T.mkg) + " kg pro Woche)." +
       (miss ? " Für " + miss + (miss === 1 ? " Tag" : " Tage") + " fehlt der Saldo, dort wurde Saldo 0 angesetzt." : "") + "</div>";
-    return h + "</div>";
+    return bare ? h : h + "</div>";
   }
 
   function renderPhase() {
@@ -743,8 +855,8 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
     for (i = 0; i < gs.length; i++) { if (gs[i].g === want) ci = i; }
     if (ci < 0) ci = gs.length - 1;
     var c = gs[ci], x = c.last, lastDay = days[days.length - 1].d, running = c.last.d === lastDay;
-    var h = '<div class="sheet"><div class="monthnav"><button type="button" data-grp="-1" aria-label="Vorherige Phase"' + (ci <= 0 ? " disabled" : "") + '>‹</button><div class="t">' + esc(c.g) + "<small>" + dm(c.first.d) + " bis " + dm(c.last.d) + c.last.d.slice(0, 4) + (running ? " · läuft" : "") + '</small></div><button type="button" data-grp="1" aria-label="Nächste Phase"' + (ci >= gs.length - 1 ? " disabled" : "") + ">›</button></div>";
-    if (ci < gs.length - 1) h += '<button type="button" class="jump" data-grp="last">Zur aktuellen Phase · ' + esc(gs[gs.length - 1].g) + "</button>";
+    var navH = '<div class="monthnav"><button type="button" data-grp="-1" aria-label="Vorherige Phase"' + (ci <= 0 ? " disabled" : "") + '>‹</button><div class="t">' + esc(c.g) + "<small>" + dm(c.first.d) + " bis " + dm(c.last.d) + c.last.d.slice(0, 4) + (running ? " · läuft" : "") + '</small></div><button type="button" data-grp="1" aria-label="Nächste Phase"' + (ci >= gs.length - 1 ? " disabled" : "") + ">›</button></div>";
+    if (ci < gs.length - 1) navH += '<button type="button" class="jump" data-grp="last">Zur aktuellen Phase · ' + esc(gs[gs.length - 1].g) + "</button>";
     /* Tage nach Plan */
     var n = 0, ok = 0, over = 0, under = 0;
     c.ds.forEach(function (d) { if (d.abw == null) return; n++; if (Math.abs(d.abw) <= BAND) ok++; else if (d.abw > 0) over++; else under++; });
@@ -760,20 +872,32 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
       var o = wk[w]; o.run = running && o.n < 7 && addDays(w, 6) > lastDay; o.ok = Math.abs(o.sum) <= P.kwBand; return o;
     });
     var done = weeks.filter(function (w) { return !w.run; }), wok = done.filter(function (w) { return w.ok; }).length;
-    if (x.kum != null) h += row("Phase gesamt", sgn(x.kum), "kcal", "calc", "gegessen minus Ziel, " + x.nk + (x.nk === 1 ? " Tag" : " Tage") + " mit Ziel seit " + dm(x.gstart));
-    if (n) h += row("Tage im Ziel", ok + " von " + n, "Tage", "", over + " drüber, " + under + " drunter (±" + BAND + " kcal)");
-    if (done.length) h += row("Wochen im Ziel", wok + " von " + done.length + " Wochen", "", "", "Wochensumme innerhalb ±" + P.kwBand + " kcal" + (weeks.length > done.length ? ", laufende Woche nicht gezählt" : ""));
-    if (x.kum != null) h += phaseCut(x);
-    h += "</div>";
-    h += kursBlock(c);
-    h += gewichtBlock(c);
+    var rowsA = "";
+    if (x.kum != null) rowsA += row("Phase gesamt", sgn(x.kum), "kcal", "calc", "gegessen minus Ziel, " + x.nk + (x.nk === 1 ? " Tag" : " Tage") + " mit Ziel seit " + dm(x.gstart));
+    if (n) rowsA += row("Tage im Ziel", ok + " von " + n, "Tage", "", over + " drüber, " + under + " drunter (±" + BAND + " kcal)");
+    if (done.length) rowsA += row("Wochen im Ziel", wok + " von " + done.length + " Wochen", "", "", "Wochensumme innerhalb ±" + P.kwBand + " kcal" + (weeks.length > done.length ? ", laufende Woche nicht gezählt" : ""));
+    if (x.kum != null) rowsA += phaseCut(x);
+    var kwH = "";
     if (weeks.length) {
-      h += '<div class="sheet"><div class="kwhead">Kalenderwochen</div>';
       weeks.slice().reverse().forEach(function (w) {
         var we = addDays(w.ws, 6), cls = w.run ? "" : w.ok ? "s-ok" : w.sum > 0 ? "s-over" : "s-under", sym = w.run ? "…" : w.ok ? "✓" : "✗";
-        h += '<button type="button" class="kwitem" data-kw="' + w.ws + '"><div class="row"><span class="label">KW ' + isoWeek(w.ws) + "<small>" + dm(w.ws) + " bis " + dm(we) + " · " + w.n + " von 7 Tagen" + (w.run ? " · läuft" : "") + '</small></span><span class="value"><span class="num ' + cls + '">' + sym + " " + sgn(w.sum) + '</span><span class="unit">kcal</span><span class="go">›</span></span></div></button>';
+        kwH += '<button type="button" class="kwitem" data-kw="' + w.ws + '"><div class="row"><span class="label">KW ' + isoWeek(w.ws) + "<small>" + dm(w.ws) + " bis " + dm(we) + " · " + w.n + " von 7 Tagen" + (w.run ? " · läuft" : "") + '</small></span><span class="value"><span class="num ' + cls + '">' + sym + " " + sgn(w.sum) + '</span><span class="unit">kcal</span><span class="go">›</span></span></div></button>';
       });
-      h += '<div class="legend"><span>✓ Wochensumme innerhalb ±' + P.kwBand + " kcal</span><span>✗ außerhalb</span><span>Tippen öffnet die Woche im Monat</span></div></div>";
+      kwH += '<div class="legend"><span>✓ Wochensumme innerhalb ±' + P.kwBand + " kcal</span><span>✗ außerhalb</span><span>Tippen öffnet die Woche im Monat</span></div>";
+    }
+    var aufbauP = x.pt === "lean_gain" || (x.pt == null && /Lean Gain/i.test(c.g)), h;
+    if (running && aufbauP) {
+      /* Laufender Aufbau: Status Karte oben, alles Weitere eingeklappt (v1.16.0) */
+      h = '<div class="sheet">' + navH + '<div style="height:8px"></div></div>' + statusBlock(c);
+      h += fold("cut", "Cuttage und Phase", "Was der Aufbau bis jetzt an Cut Tagen kostet", rowsA);
+      h += fold("waage", "Waage gegen Kalorien", "Prüft, ob die Waage zur Kalorienbilanz passt", kursBlock(c, true));
+      h += fold("verlauf", "Gewichtsverlauf", "Wochenmittel der Waage gegen die Erwartung", gewichtBlock(c, true));
+      h += fold("wochen", "Kalenderwochen", "Wochensummen der Abweichung vom Ziel", kwH);
+    } else {
+      h = '<div class="sheet">' + navH + rowsA + "</div>";
+      h += kursBlock(c);
+      h += gewichtBlock(c);
+      if (kwH) h += '<div class="sheet"><div class="kwhead">Kalenderwochen</div>' + kwH + "</div>";
     }
     el.innerHTML = h;
   }
@@ -979,6 +1103,8 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
   function go(tab) { st.tab = tab; render(); try { window.scrollTo(0, 0); } catch (e) { /* egal */ } }
 
   /* ---------- Ereignisse ---------- */
+  /* Faltbereiche: offen oder zu merken, damit das Neuzeichnen nichts zuklappt */
+  document.addEventListener("toggle", function (ev) { var d = ev.target; if (d && d.dataset && d.dataset.k) st.open[d.dataset.k] = d.open; }, true);
   document.addEventListener("click", function (ev) {
     var t = ev.target.closest ? ev.target.closest("[data-tab],[data-nav],[data-month],[data-range],[data-sel],[data-last],[data-grp],[data-kw],[data-back]") : null;
     if (!t) return;
