@@ -260,7 +260,7 @@ html.standalone .hero { top: 44px; }
 <main>
   <header>
     <h1>Tagesplanung</h1>
-    <span class="head-right"><button type="button" class="ver" id="sync-toggle" aria-label="Sync Status und Zugang" aria-expanded="false">v1.15.2<i class="dot s-off" id="sync-dot"></i></button><a class="navlink" href="bilanz.html">Bilanz</a><span class="pill" id="slot-pill">Slot 1</span></span>
+    <span class="head-right"><button type="button" class="ver" id="sync-toggle" aria-label="Sync Status und Zugang" aria-expanded="false">v1.15.3<i class="dot s-off" id="sync-dot"></i></button><a class="navlink" href="bilanz.html">Bilanz</a><span class="pill" id="slot-pill">Slot 1</span></span>
   </header>
 
   <section class="sheet sync" id="sync-panel" aria-label="Sync zwischen den Geräten" hidden>
@@ -398,7 +398,9 @@ html.standalone .hero { top: 44px; }
     if (n === 1) return kcal === 230 ? "gym" : kcal === 160 ? "home" : "frei";
     return (kcal === 150 || kcal === 160) ? "klein" : (kcal === 190 || kcal === 260 || kcal === 280) ? "gross" : (kcal === 400 || kcal === 430) ? "schliersee" : (kcal === 65 || kcal === 90) ? "oez" : "frei";
   }
-  var DAY_ALLTAG = [420, 310, 420, 310, 420, 280, 280];
+  /* v1.15.3 (Rod 28.12.2026): Solange Heimgym statt Studio (bis 31.01.2027) Mo, Mi, Fr 350 statt 420; ab 01.02.2027 automatisch wieder 420 */
+  var HOMEGYM_BIS = new Date(2027, 1, 1);
+  var DAY_ALLTAG = new Date() < HOMEGYM_BIS ? [350, 310, 350, 310, 350, 280, 280] : [420, 310, 420, 310, 420, 280, 280];
   function defOf(k, slot) {
     var s = slot >= 0 && slot <= 6 ? slot : 0;
     if (k === "surplus") return DEFAULTS.surplus;   /* ab 30.11.2026 taeglich +180, auch Sa und So (vorher Mo bis Fr +250, Wochenende 0) */
