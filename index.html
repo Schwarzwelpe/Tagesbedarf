@@ -260,7 +260,7 @@ html.standalone .hero { top: 44px; }
 <main>
   <header>
     <h1>Tagesplanung</h1>
-    <span class="head-right"><button type="button" class="ver" id="sync-toggle" aria-label="Sync Status und Zugang" aria-expanded="false">v1.15.6<i class="dot s-off" id="sync-dot"></i></button><a class="navlink" href="bilanz.html">Bilanz</a><span class="pill" id="slot-pill">Slot 1</span></span>
+    <span class="head-right"><button type="button" class="ver" id="sync-toggle" aria-label="Sync Status und Zugang" aria-expanded="false">v1.15.7<i class="dot s-off" id="sync-dot"></i></button><a class="navlink" href="bilanz.html">Bilanz</a><span class="pill" id="slot-pill">Slot 1</span></span>
   </header>
 
   <section class="sheet sync" id="sync-panel" aria-label="Sync zwischen den Geräten" hidden>
@@ -342,7 +342,7 @@ html.standalone .hero { top: 44px; }
     </label>
     <div class="chips" role="group" aria-label="Surplus Schnellwahl">
       <button type="button" data-surplus="0">0</button>
-      <button type="button" data-surplus="200">+200</button>
+      <button type="button" data-surplus="250">+250</button>
       <button type="button" data-step="-50">−50</button>
       <button type="button" data-step="50">+50</button>
     </div>
@@ -381,7 +381,7 @@ html.standalone .hero { top: 44px; }
   /* Standard (auch nach Reset): Ruhe 2050. Training 1 und Alltag je Wochentag: Werte, die seit 29.06.2026 an etwa 95 % der Tage
      nicht unterschritten wurden (Apple Watch, Auswertung 10.11.2026). Alltag = aktive Kalorien minus Workouts inkl. Spaziergang,
      Training 1 = Kraft Workout. Spaziergänge sind nicht eingerechnet und bleiben optional. Mo, Mi, Fr Studio; Di, Do Heimgym; Sa, So frei. */
-  var DEFAULTS = { ruhe: 2050, t1: 0, t2: 0, t3: 0, alltag: 280, surplus: 200, essen: 0, ist: 0 };   /* ist = Aktivität gesamt, gemessen (Yazio Verbrannt); 0 = leer, es gilt der Plan */
+  var DEFAULTS = { ruhe: 2050, t1: 0, t2: 0, t3: 0, alltag: 280, surplus: 250, essen: 0, ist: 0 };   /* ist = Aktivität gesamt, gemessen (Yazio Verbrannt); 0 = leer, es gilt der Plan */
   /* Trainingstypen und ihr Standardwert in kcal: Wert, der seit 29.06.2026 bei 95 % der Einheiten nicht unterschritten wurde (Apple Watch, Auswertung 11.11.2026):
      Gym (Studio) 232, Homegym 164; Spaziergänge in zwei Gruppen (Grenze 240 kcal, dazwischen gibt es kaum Werte): klein 90 (n 113, Median 184), groß 261 (n 43, Median 294).
      Schliersee Runde (Umrundung, ca. 7,5 km, 85 bis 105 min): 400 (bewusst konservativ), Mittel von fünf Runden 426 (Min 392 am 15.11.2026, Max 450; Watch). Bis v1.13.1 stand 430 (Mittel von vier Runden 434).
@@ -403,7 +403,7 @@ html.standalone .hero { top: 44px; }
   /* v1.15.4: bis dahin auch Mo, Mi, Fr Homegym vorausgewählt. Ab v1.15.2 Sa und So Großer Spaziergang als Training 1 (Rod 30.11.2026) */
   var DAY_T1 = new Date() < HOMEGYM_BIS ? [300, 0, 300, 0, 300, 260, 260] : [230, 160, 230, 160, 230, 260, 260];
   var DAY_ALLTAG = new Date() < HOMEGYM_BIS ? [350, 310, 350, 310, 350, 280, 280] : [420, 310, 420, 310, 420, 280, 280];
-  /* v1.15.6 (Rod 29.12.2026): ab Fr 01.01.2027 taeglich +200, bis 31.12.2026 +180. Es zaehlt der naechste Termin des Wochentags (Tagesgrenze 06:00) */
+  /* v1.15.7 (Rod 30.12.2026): ab Fr 01.01.2027 taeglich +250, bis 31.12.2026 +180. Es zaehlt der naechste Termin des Wochentags (Tagesgrenze 06:00) */
   var STUFE_AB = new Date(2027, 0, 1);
   function surplusOf(slot) {
     var t = new Date(Date.now() - 6 * 3600000), add = (slot - ((t.getDay() + 6) % 7) + 7) % 7;
@@ -429,7 +429,7 @@ html.standalone .hero { top: 44px; }
   var inputs = {};
   var noteEl = document.getElementById("reset-note");
 
-  /* Stufe Standard: ab 01.01.2027 taeglich +200 inkl. Sa und So (ab 30.11.2026 +180; davor Mo bis Fr +150, Wochenende 0); ändert sich die Stufe, hier und in den Stufen Buttons anpassen */
+  /* Stufe Standard: ab 01.01.2027 taeglich +250 inkl. Sa und So (ab 30.11.2026 +180; davor Mo bis Fr +150, Wochenende 0); ändert sich die Stufe, hier und in den Stufen Buttons anpassen */
   function sanitize(obj, slot) {
     var out = {};
     KEYS.forEach(function (k) {
